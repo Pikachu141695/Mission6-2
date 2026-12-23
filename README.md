@@ -233,6 +233,65 @@ id | title | content | due_date | done | created_at
 | 삭제 대신 `deleted_at` 기록 | 복구할 수 있지만 모든 조회에 조건이 필요하고 행이 계속 쌓임 |
 | `def` 라우트를 `async def`로 | 지금의 동기 DB 호출이 이벤트 루프를 막아 동시 요청이 느려짐. 비동기 드라이버와 `AsyncSession`까지 함께 바꿔야 함 |
 
+### 모델 관계를 추가한다면
+
+할 일을 분류(Category)로 묶는다고 가정합니다. 분류 하나에 할 일이 여러 개인 1:N 관계입니다.
+
+```python
+# models/category.py (새 파일)
+class Category(Base):
+    __tablename__ = "categories"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)
+    tasks: Mapped[list["Task"]] = relationship(back_populates="category")
+
+# models/task.py 에 추가. 외래 키는 "여러 개" 쪽인 Task에 둡니다.
+category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"), default=None)
+category: Mapped["Category | None"] = relationship(back_populates="tasks")
+```
+
+| 고칠 곳 | 할 일 |
+| --- | --- |
+| `models/` | 위의 두 클래스. `models/__init__.py`에 `Category`를 등록해야 `create_all`이 테이블을 만듦 |
+| `schemas.py` | `TaskForm`에 `category_id`, `TaskRead`에 `category_name` 추가 |
+| `repositories/` | `CategoryRepository` 추가. `find_all`에 `selectinload(Task.category)`를 붙여 할 일마다 분류를 따로 조회하는 N+1을 막음 |
+| `services/` | 고른 분류가 실제로 있는지 확인. 분류를 지울 때 할 일을 "분류 없음"으로 둘지, 삭제를 거부할지 규칙 결정 |
+| `routers/`, `templates/` | 폼에 `<select name="category_id">`, 목록과 상세에 분류 이름 표시 |
+| `database.py` | SQLite는 연결마다 `PRAGMA foreign_keys=ON`을 켜야 외래 키를 검사함 |
+| 기존 DB | `create_all`은 있는 테이블에 칼럼을 더하지 않으므로 `ALTER TABLE`이나 Alembic이 필요. 연습용이면 `database.db`를 지우고 다시 만듦 |
+
+라우터가 DB를 직접 다루지 않으므로 조회 방법은 저장소에서, 삭제 규칙은 서비스에서만 바뀝니다. 실제로 회원, 프로젝트, 할 일의 관계를 넣은 확장은 다음 미션인 [Mission6-3](https://github.com/Pikachu141695/Mission6-3)에 있습니다.
+
+### SSR을 REST API로 바꾼다면
+
+HTML 대신 JSON을 돌려주고, 화면은 별도의 프런트엔드가 그리는 구조입니다. 레이어를 나눠 두었기 때문에 주로 바깥쪽만 바뀝니다.
+
+| 부분 | 바뀌는 정도 | 내용 |
+| --- | --- | --- |
+| `models/`, `repositories/`, `database.py` | 그대로 | 화면 형식을 모르는 코드 |
+| `services/` | 그대로 | `TaskRead`를 돌려주고 `TaskNotFound`, `InvalidForm`을 던지는 방식을 유지 |
+| `schemas.py` | 조금 | `TaskForm`을 요청 본문으로, `TaskRead`를 `response_model`로 사용 |
+| `routers/` | 많이 | `Form()` 대신 JSON 본문. `TemplateResponse`와 `RedirectResponse` 제거 |
+| `main.py` | 조금 | 404와 검증 오류를 HTML 대신 JSON으로 응답. 프런트엔드 주소가 다르면 CORS 설정 |
+| `templates/`, `static/` | 제거 | 프런트엔드 프로젝트가 대신함 |
+
+| 지금 (SSR) | REST API |
+| --- | --- |
+| `GET /tasks` → HTML | `GET /api/tasks` → 200, JSON 배열 |
+| `POST /tasks` → 303 | `POST /api/tasks` → 201, 만든 할 일의 JSON |
+| `POST /tasks/{id}/edit` → 303 | `PUT /api/tasks/{id}` → 200 |
+| `POST /tasks/{id}/delete` → 303 | `DELETE /api/tasks/{id}` → 204 |
+| `GET /tasks/new`, `/edit`, `/delete` 화면 | 없음. 프런트엔드가 그림 |
+| 검증 실패 → 400과 폼 HTML | 422와 `detail` 목록 JSON (필드 위치와 문구) |
+
+```python
+@router.post("/api/tasks", response_model=TaskRead, status_code=201)
+def create(form: TaskForm, service: TaskService = Depends(get_service)):
+    return service.create_task(form.model_dump(mode="json"))
+```
+
+PRG는 브라우저의 폼 새로고침 문제를 푸는 방법이라 API에서는 필요 없습니다. 대신 프런트엔드가 저장 버튼의 중복 클릭, 로딩과 오류 표시를 맡습니다. 모바일 앱처럼 화면이 여러 종류일 때 유리하고, 지금처럼 화면이 하나면 SSR이 코드가 적습니다. 두 방식을 함께 두려면 같은 서비스를 쓰는 `routers/api_router.py`만 더하면 됩니다.
+
 ## 규모가 커질 때의 병목과 개선
 
 | 병목 | 지금 코드 | 개선 |
