@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}할 일 목록{% endblock %}
+{% block content %}
+<h1>할 일 목록</h1>
+<!-- 검색은 데이터를 바꾸지 않으므로 GET. 검색어가 주소에 남아 새로고침과 공유가 됩니다. -->
+<form class="search" method="get" action="/tasks">
+  <input type="search" name="q" value="{{ q }}" placeholder="제목 검색" aria-label="제목 검색">
+  <button type="submit">검색</button>
+  {% if q %}<a href="/tasks">전체 보기</a>{% endif %}
+</form>
+
+{% if tasks %}
+<table>
+  <thead><tr><th>번호</th><th>제목</th><th>마감일</th><th>상태</th></tr></thead>
+  <tbody>
+    {% for task in tasks %}
+    <tr>
+      <td>{{ task.id }}</td>
+      <td><a href="/tasks/{{ task.id }}">{{ task.title }}</a></td>
+      <td>{{ task.due_date or "-" }}</td>
+      <td><span class="badge {{ 'done' if task.done else '' }}">{{ "완료" if task.done else "미완료" }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% elif q %}
+<p>"{{ q }}"이(가) 제목에 들어간 할 일이 없습니다.</p>
+{% else %}
+<p>아직 등록한 할 일이 없습니다.</p>
+{% endif %}
+<p class="actions"><a class="button" href="/tasks/new">새 할 일 등록</a></p>
+{% endblock %}

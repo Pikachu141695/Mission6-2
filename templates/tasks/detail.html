@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<h1>{{ task.title }}</h1>
+<dl>
+  <dt>번호</dt><dd>{{ task.id }}</dd>
+  <dt>내용</dt><dd class="content">{{ task.content or "-" }}</dd>
+  <dt>마감일</dt><dd>{{ task.due_date or "-" }}</dd>
+  <dt>상태</dt><dd><span class="badge {{ 'done' if task.done else '' }}">{{ "완료" if task.done else "미완료" }}</span></dd>
+  <dt>작성일시</dt><dd>{{ task.created_at.strftime("%Y-%m-%d %H:%M") }}</dd>
+</dl>
+<p class="actions">
+  <a class="button" href="/tasks/{{ task.id }}/edit">수정</a>
+  <a class="button danger" href="/tasks/{{ task.id }}/delete">삭제</a>
+  <a href="/tasks">목록으로</a>
+</p>
+{% endblock %}
