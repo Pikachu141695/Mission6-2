@@ -210,6 +210,37 @@ INFO:     Application shutdown complete.
 INFO:     Finished server process [29073]
 ```
 
+### 홈 화면이 실제로 보내는 응답
+
+같은 환경에서 새로 켠 서버에 `http://localhost:8000/`을 요청한 결과입니다. `<main>` 부분만 옮겼습니다.
+
+```text
+$ curl -s -i http://localhost:8000/
+HTTP/1.1 200 OK
+content-type: text/html; charset=utf-8
+
+<h1>할 일 관리</h1>
+<p>해야 할 일을 마감일과 함께 적어 두고, 끝냈는지 확인하는 작은 게시판입니다.</p>
+<p class="actions">
+  <a class="button" href="/tasks">할 일 목록 보기</a>
+  <a class="button secondary" href="/tasks/new">새 할 일 등록</a>
+</p>
+```
+
+앱의 목적을 설명하는 문장 하나와, 목록과 등록 화면으로 가는 링크 두 개가 나옵니다. 서버 로그에는 `"GET / HTTP/1.1" 200 OK`가 남습니다.
+
+### 실행 화면
+
+Linux의 Chromium에서 찍은 화면입니다. 할 일 두 건을 등록한 상태입니다.
+
+| 홈 | 목록 |
+| --- | --- |
+| ![목적 설명과 버튼 두 개가 있는 홈 화면](docs/images/1-home.png) | ![할 일 두 건이 있는 목록 화면](docs/images/2-list.png) |
+
+| 상세 | 수정 |
+| --- | --- |
+| ![모든 필드와 수정, 삭제, 목록 버튼이 있는 상세 화면](docs/images/3-detail.png) | ![기존 값이 채워진 수정 폼](docs/images/4-edit.png) |
+
 ## DB 확인 결과
 
 위 요청을 마친 뒤 `python check_db.py`의 출력입니다. 수정한 값이 남아 있고 삭제한 2번은 없습니다.
