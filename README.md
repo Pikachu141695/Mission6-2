@@ -9,7 +9,7 @@
 | 만든 것 | 할 일(Task) 하나의 모델에 대해 목록, 상세, 등록, 수정, 삭제를 합니다. 로그인과 모델 간 관계는 없습니다. |
 | 사용 기술 | FastAPI, SQLAlchemy, SQLite, Jinja2. 서버가 HTML을 만드는 서버 사이드 렌더링(SSR) 방식입니다. |
 | 확인한 환경 | Linux의 Python 3.10, 3.11, 3.12, 3.13 (필요한 버전은 3.10 이상) |
-| 필수 요구사항 | 29개 모두 충족 (화면, CRUD, PRG, 레이어 분리, SQLite 저장, 제약 사항) |
+| 필수 요구사항 | 필수 29개와 선택·권장 2개를 모두 충족 (화면, CRUD, PRG, 레이어 분리, SQLite 저장, 제약 사항) |
 | 보너스 과제 | 3개 중 3개 완료: 제목 검색, 서버 검증, 수정과 삭제 화면 흐름 |
 | 자동 시험 | 7개 모두 통과 |
 | 저장소 | <https://github.com/Pikachu141695/Mission6-2> |
@@ -25,7 +25,7 @@
 | 3 | [입력 검증](#7-입력-검증) | 빈 제목이나 없는 날짜는 400으로 막고 저장하지 않습니다. 적은 값은 폼에 남습니다. |
 | 4 | [새로고침](#9-새로고침해도-한-번만-저장) | 저장한 뒤 새로고침해도 POST는 한 번뿐입니다. 서버 로그로 확인합니다. |
 | 5 | [다시 켜기](#10-서버를-껐다-켜도-남는-데이터) | 서버를 껐다 켜도 목록이 남습니다. 메모리가 아니라 SQLite 파일에 저장하기 때문입니다. |
-| 6 | [요청의 흐름](#요청이-흐르는-과정) | 라우터는 화면, 서비스는 규칙, 저장소는 DB를 맡습니다. DB를 읽고 쓰는 코드는 `task_repository.py`에만 있습니다. |
+| 6 | [요청의 흐름](#요청이-흐르는-과정) | 라우터는 화면, 서비스는 규칙, 저장소는 DB를 맡습니다. 앱에서 DB를 읽고 쓰는 코드는 `task_repository.py`에만 있습니다. |
 | 7 | [commit과 rollback](#11-테이블과-sql-commit과-rollback) | commit해야 저장이 확정되고, commit 없이 닫으면 되돌려집니다. 실제 SQL 로그로 보여 줍니다. |
 
 ### 짧은 시연
@@ -76,10 +76,10 @@ python -m unittest -v
 | 상세 화면에 수정, 삭제, 목록 링크 | O | `<a href="/tasks">목록으로</a>`와 수정, 삭제 버튼 | [기록](#4-상세-화면), [코드](templates/tasks/detail.html#L12-L16) |
 | 없는 데이터 조회 시 안내 화면 | O | `해당 데이터를 찾을 수 없습니다`, 상태 `404` | [기록](#8-없는-데이터), [코드](main.py#L29-L43) |
 | HTML Form에 입력 칸, 저장 버튼, 취소 링크 | O | `<button type="submit">저장</button>`, `<a href="/tasks">취소</a>` | [기록](#3-등록-폼과-저장-post-다음에-303), [코드](templates/tasks/form.html#L9-L29) |
-| 등록과 수정은 POST, `Form()`으로 수신 | O | `method="post"`, `title: str = Form("")` | [설명](#form과-pydantic), [코드](routers/task_router.py#L24-L32) |
+| 등록과 수정은 POST, `Form()`으로 수신 | O | `method="post"`, `title: str = Form("")` | [기록](#3-등록-폼과-저장-post-다음에-303), [설명](#form과-pydantic), [코드](routers/task_router.py#L24-L32) |
 | 등록, 수정, 삭제 뒤 `RedirectResponse`와 303 | O | `HTTP/1.1 303 See Other` | [기록](#3-등록-폼과-저장-post-다음에-303), [코드](routers/task_router.py#L35-L37) |
 | 새로고침(F5)해도 중복 수행 없음 | O | 새로고침 뒤 로그에 저장한 POST는 한 줄, 상세 GET은 두 줄 | [기록](#9-새로고침해도-한-번만-저장), [설명](#prg-post-redirect-get) |
-| 모든 주요 화면은 `TemplateResponse`(SSR) | O | 템플릿 6개를 모두 `TemplateResponse`로 출력 | [기록](#12-구조와-의존성-확인) |
+| 모든 주요 화면은 `TemplateResponse`(SSR) | O | 공통 틀 `base.html`을 뺀 화면 템플릿 6개를 모두 `TemplateResponse`로 출력 | [기록](#12-구조와-의존성-확인) |
 
 ### 실행, 구조, 저장
 
@@ -91,9 +91,9 @@ python -m unittest -v
 | 라우터는 요청과 응답, 서비스는 규칙, 저장소는 DB | O | `db.`와 `select(`는 저장소 파일에만 있음 | [기록](#12-구조와-의존성-확인), [코드](services/task_service.py#L25-L50) |
 | 템플릿은 `templates/` 아래 | O | `templates/tasks/detail.html` 등 | [기록](#12-구조와-의존성-확인) |
 | `requirements.txt`에 의존성 명시 | O | 필수 패키지 5개와 버전 범위 | [코드](requirements.txt) |
-| SQLite와 SQLAlchemy로 저장, 메모리 저장 아님 | O | `CREATE TABLE tasks (`, 다시 켠 뒤에도 목록에 남음 | [기록](#10-서버를-껐다-켜도-남는-데이터), [코드](database.py#L9-L17) |
+| SQLite와 SQLAlchemy로 저장, 메모리 저장 아님 | O | `CREATE TABLE tasks (`, 다시 켠 뒤에도 목록에 남음 | [테이블](#11-테이블과-sql-commit과-rollback), [유지 기록](#10-서버를-껐다-켜도-남는-데이터), [코드](database.py#L9-L17) |
 | ORM `Session`을 `Depends`로 주입 | O | `db: Session = Depends(get_db)` | [코드](database.py#L24-L27), [주입](routers/task_router.py#L19-L21) |
-| `database.db` 생성, Python 스크립트로 확인 | O | 서버를 켜면 `database.db`가 생기고 `총 2건` 출력 | [생성](#1-설치와-서버-시작), [확인](#db-확인-결과), [코드](check_db.py#L8-L24) |
+| `database.db` 생성, Python 스크립트로 확인 | O | 서버를 켜면 `database.db`가 생기고, `check_db.py`가 저장된 행과 `총 1건`을 출력 | [생성](#1-설치와-서버-시작), [확인](#db-확인-결과), [코드](check_db.py#L8-L24) |
 
 ### 제출물과 제약 사항
 
@@ -113,7 +113,7 @@ python -m unittest -v
 | --- | --- | --- | --- |
 | 검색: 쿼리 파라미터와 `filter`, `like` | O | `q=%`로 찾으면 `50% 할인 확인` 한 건 | [기록](#5-목록과-검색), [코드](repositories/task_repository.py#L12-L18) |
 | 검증: 필수값이 비면 저장하지 않고 안내 | O | `제목을 입력해 주세요.`, 상태 `400` | [기록](#7-입력-검증), [코드](schemas.py#L16-L25) |
-| 수정과 삭제 UX 개선 | O | 상세의 버튼, 삭제 확인 화면, `할 일을 삭제했습니다.` 안내 | [기록](#6-수정과-삭제), [코드](templates/tasks/delete.html#L5-L11) |
+| 수정과 삭제 UX 개선 | O | 상세의 버튼, 삭제 확인 화면, `할 일을 삭제했습니다.` 안내 | [기록](#6-수정과-삭제), [확인 화면](templates/tasks/delete.html#L5-L11), [안내 문구](routers/task_router.py#L12-L17) |
 
 ## 과제 목표별 설명
 
@@ -930,7 +930,7 @@ def create(form: TaskForm, service: TaskService = Depends(get_service)):
     return service.create_task(form.model_dump(mode="json"))
 ```
 
-PRG는 브라우저의 폼 새로고침 문제를 푸는 방법이라 API에서는 필요 없습니다. 대신 프런트엔드가 저장 버튼의 중복 클릭, 로딩과 오류 표시를 맡습니다. 모바일 앱처럼 화면이 여러 종류일 때 유리하고, 지금처럼 화면이 하나면 SSR이 코드가 적습니다. 두 방식을 함께 두려면 같은 서비스를 쓰는 `routers/api_router.py`만 더하면 됩니다.
+PRG는 브라우저의 폼 새로고침 문제를 푸는 방법이라 API에서는 필요 없습니다. 대신 프런트엔드가 저장 버튼의 중복 클릭, 로딩과 오류 표시를 맡습니다. 모바일 앱처럼 화면이 여러 종류일 때 유리하고, 지금처럼 화면이 하나면 SSR이 코드가 적습니다. 두 방식을 함께 두려면 같은 서비스를 쓰는 `routers/api_router.py`를 더하고, `main.py`에 등록한 뒤 API 주소의 404를 JSON으로 답하게 고칩니다.
 
 ### PostgreSQL로 바꾼다면
 
